@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Flower For You</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at 50% 55%, #17151b 0%, #09090e 48%, #030307 100%);
+    display: grid; place-items: center; color: #fff;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  .scene {
+    width: min(100vw, 100vh * .78);
+    height: min(100vh, 100vw * 1.28);
+    position: relative; overflow: hidden;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+  .message {
+    position: absolute; left: 0; right: 0; bottom: 5.5%;
+    text-align: center; opacity: 0; transform: translateY(12px);
+    animation: messageIn 2s ease forwards; animation-delay: 8s;
+    pointer-events: none; text-shadow: 0 0 18px #f4c8dc66;
+  }
+  .message h1 {
+    margin: 0; font-size: clamp(22px, 5vw, 43px);
+    font-weight: 400; letter-spacing: .12em; color: #f7dce8;
+  }
+  .message p {
+    margin: 9px 0 0; font-size: clamp(11px, 2.5vw, 16px);
+    letter-spacing: .28em; color: #c9b9c3;
+  }
+  @keyframes messageIn { to { opacity: 1; transform: translateY(0); } }
+  .restart {
+    position: absolute; right: 16px; top: 16px; z-index: 2;
+    border: 1px solid #ffffff30; border-radius: 30px;
+    background: #ffffff0d; color: #e9dce4; padding: 9px 14px;
+    font-size: 12px; cursor: pointer; backdrop-filter: blur(8px);
+  }
+  .restart:hover { background: #ffffff20; }
+</style>
+</head>
+<body>
+<div class="scene">
+  <button class="restart" id="restart">Replay ↻</button>
+  <canvas id="flower"></canvas>
+  <div class="message">
+    <h1>For You</h1>
+    <p>WITH LOVE</p>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById("flower");
+  const ctx = canvas.getContext("2d");
+  const off = document.createElement("canvas");
+  const octx = off.getContext("2d");
+  const W = 800, H = 1000;
+  canvas.width = off.width = W;
+  canvas.height = off.height = H;
+
+  let particles = [], dust = [], start = performance.now(), raf;
+  const rand = (a,b) => a + Math.random() * (b-a);
+
+  function ellipse(c, x,y,rx,ry,rot,fill,stroke=null,lw=1) {
+    c.save(); c.translate(x,y); c.rotate(rot);
+    c.beginPath(); c.ellipse(0,0,rx,ry,0,0,Math.PI*2);
+    c.fillStyle=fill; c.fill();
+    if(stroke){c.strokeStyle=stroke;c.lineWidth=lw;c.stroke();}
+    c.restore();
+  }
+  function petal(c, x,y,scale,rot,color,highlight) {
+    c.save(); c.translate(x,y); c.rotate(rot); c.scale(scale,scale);
+    const g=c.createLinearGradient(-20,-55,25,55);
+    g.addColorStop(0,highlight); g.addColorStop(.48,color); g.addColorStop(1,"#d98da9");
+    c.beginPath();
+    c.moveTo(0,58);
+    c.bezierCurveTo(-43,28,-39,-31,0,-70);
+    c.bezierCurveTo(39,-31,43,28,0,58);
+    c.closePath(); c.fillStyle=g; c.fill();
+    c.strokeStyle="#fff0f5aa"; c.lineWidth=1.2; c.stroke();
+    c.restore();
+  }
+  function tulip(c,x,y,s,angle=0) {
+    c.save(); c.translate(x,y); c.rotate(angle); c.scale(s,s);
+    // rear petals
+    petal(c,-25,0,0.83,-.25,"#e9a9bd","#ffe4ec");
+    petal(c,25,0,0.83,.25,"#d995ad","#f9d6e2");
+    // center cup
+    const g=c.createLinearGradient(0,-72,0,55);
+    g.addColorStop(0,"#fff0f5"); g.addColorStop(.5,"#f0b6c9"); g.addColorStop(1,"#d88da9");
+    c.beginPath();
+    c.moveTo(-39,48); c.bezierCurveTo(-49,-12,-31,-65,-5,-75);
+    c.bezierCurveTo(7,-78,11,-29,0,48);
+    c.bezierCurveTo(11,-28,17,-76,28,-72);
+    c.bezierCurveTo(55,-45,49,12,39,48);
+    c.quadraticCurveTo(0,65,-39,48);
+    c.closePath(); c.fillStyle=g; c.fill();
+    c.strokeStyle="#fff0f5bb"; c.lineWidth=2; c.stroke();
+    // inner petal line
+    c.beginPath(); c.moveTo(0,45); c.quadraticCurveTo(-9,-5,-5,-55);
+    c.strokeStyle="#fff5f7a0"; c.lineWidth=2; c.stroke();
+    c.restore();
+  }
+  function drawArtwork(c) {
+    c.clearRect(0,0,W,H);
+    // stems, growing from wrapper toward flower heads
+    const stems = [
+      [390,800,300,300],[400,805,410,260],[405,810,505,340],
+      [390,810,220,390],[410,805,570,430],[385,815,330,440],
+      [420,810,470,470],[400,810,150,500],[420,810,620,520],
+      [395,810,260,570],[410,810,540,590],[400,810,390,510]
+    ];
+    c.lineCap="round";
+    stems.forEach((a,i)=>{
+      c.beginPath(); c.moveTo(a[0],a[1]); c.quadraticCurveTo((a[0]+a[2])/2+rand(-12,12),620,a[2],a[3]);
+      c.strokeStyle=i%2?"#557e48":"#6d9659"; c.lineWidth=7; c.stroke();
+    });
+    // leaves
+    const leaves=[
+      [360,690,75,25,-.6],[450,700,82,27,.55],[340,620,70,23,-.45],
+      [485,625,77,24,.55],[300,735,72,23,-.3],[500,745,70,22,.4],
+      [385,560,68,22,-.2],[445,550,64,21,.5]
+    ];
+    leaves.forEach(([x,y,rx,ry,r])=>{
+      const g=c.createLinearGradient(x-rx,y-ry,x+rx,y+ry);
+      g.addColorStop(0,"#b1cb79");g.addColorStop(1,"#416d43");
+      ellipse(c,x,y,rx,ry,r,g,"#c6d99588",2);
+      c.beginPath(); c.moveTo(x-rx*.7,y+ry*.25); c.quadraticCurveTo(x,y,x+rx*.75,y-ry*.25);
+      c.strokeStyle="#d4e5a0aa";c.lineWidth=2;c.stroke();
+    });
+    // bouquet of tulips: back row to front row
+    const flowers=[
+      [250,390,.82,-.18],[335,310,.93,-.08],[425,285,1.03,0],[515,340,.9,.12],[590,420,.78,.2],
+      [185,485,.78,-.2],[285,465,.94,-.1],[390,430,1.02,0],[495,465,.94,.1],[620,505,.76,.18],
+      [235,565,.82,-.12],[335,555,.94,-.06],[445,555,.98,.08],[555,575,.83,.15],
+      [300,650,.76,-.1],[405,635,.88,0],[505,650,.78,.1]
+    ];
+    flowers.forEach(([x,y,s,a])=>tulip(c,x,y,s,a));
+    // pale green wrapping paper
+    c.save();
+    const wrap=c.createLinearGradient(200,700,600,960);
+    wrap.addColorStop(0,"#d9e7a1");wrap.addColorStop(.45,"#b9d47b");wrap.addColorStop(1,"#e2e9ad");
+    c.beginPath();c.moveTo(185,690);c.quadraticCurveTo(400,760,615,690);
+    c.lineTo(535,1000);c.lineTo(270,1000);c.closePath();
+    c.fillStyle=wrap;c.fill();c.strokeStyle="#f0f3c888";c.lineWidth=3;c.stroke();
+    // folded paper facets
+    c.beginPath();c.moveTo(185,690);c.lineTo(400,1000);c.lineTo(270,1000);c.closePath();
+    c.fillStyle="#e9efb9aa";c.fill();
+    c.beginPath();c.moveTo(615,690);c.lineTo(400,1000);c.lineTo(535,1000);c.closePath();
+    c.fillStyle="#a9c86e88";c.fill();
+    c.beginPath();c.moveTo(400,760);c.lineTo(400,1000);
+    c.strokeStyle="#f3f4c088";c.lineWidth=3;c.stroke();
+    c.restore();
+  }
+
+  function makeParticles() {
+    drawArtwork(octx);
+    const data=octx.getImageData(0,0,W,H).data;
+    const targets=[];
+    // Sample visible illustration pixels; denser sampling gives a smooth final image.
+    for(let y=180;y<H;y+=3) for(let x=100;x<700;x+=3) {
+      const i=(y*W+x)*4;
+      if(data[i+3]>100 && Math.random()<0.43) {
+        targets.push({x,y,r:rand(1.2,3.1),color:`rgba(${data[i]},${data[i+1]},${data[i+2]},${rand(.65,1)})`});
+      }
+    }
+    particles=targets.map(t=>{
+      const delay=(1-t.y/H)*3900+rand(0,650);
+      return {...t, sx:rand(340,460), sy:rand(900,1120), delay,
+        duration:rand(1000,1900), drift:rand(-65,65), phase:rand(0,Math.PI*2)};
+    });
+    dust=Array.from({length:260},()=>({
+      x:rand(120,680), y:rand(180,900), r:rand(.5,2.2),
+      speed:rand(8,38), drift:rand(-22,22), alpha:rand(.15,.7), phase:rand(0,7)
+    }));
+  }
+
+  function frame(now) {
+    const elapsed=now-start;
+    ctx.clearRect(0,0,W,H);
+    // Ambient glow behind the bouquet
+    const glow=ctx.createRadialGradient(400,570,20,400,570,390);
+    glow.addColorStop(0,"rgba(255,206,224,.10)");
+    glow.addColorStop(1,"rgba(255,206,224,0)");
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+
+    // Floating dust motes
+    dust.forEach(d=>{
+      const yy=(d.y-(elapsed/1000*d.speed)%820+820)%820+100;
+      const xx=d.x+Math.sin(elapsed/900+d.phase)*d.drift;
+      ctx.beginPath();ctx.arc(xx,yy,d.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,226,239,${d.alpha*(.55+.45*Math.sin(elapsed/500+d.phase))})`;ctx.fill();
+    });
+
+    // Particles assemble bottom-to-top, then settle into the complete bouquet
+    particles.forEach(p=>{
+      const t=Math.max(0,Math.min(1,(elapsed-p.delay)/p.duration));
+      if(t<=0) return;
+      const ease=1-Math.pow(1-t,3);
+      const x=p.sx+(p.x-p.sx)*ease+Math.sin(t*8+p.phase)*(1-ease)*p.drift;
+      const y=p.sy+(p.y-p.sy)*ease;
+      const radius=p.r*(.55+.45*ease);
+      ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
+      ctx.fillStyle=p.color;ctx.shadowBlur= t>.7?8:3;
+      ctx.shadowColor=p.color;ctx.fill();ctx.shadowBlur=0;
+    });
+
+    // Once assembled, softly reveal the crisp illustration for a polished finish.
+    if(elapsed>5700) {
+      const a=Math.min(1,(elapsed-5700)/1500)*.92;
+      ctx.save();ctx.globalAlpha=a;ctx.drawImage(off,0,0);ctx.restore();
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  function restart() {
+    cancelAnimationFrame(raf);
+    start=performance.now();
+    document.querySelector(".message").style.animation="none";
+    void document.querySelector(".message").offsetWidth;
+    document.querySelector(".message").style.animation="messageIn 2s ease forwards";
+    document.querySelector(".message").style.animationDelay="8s";
+    makeParticles(); raf=requestAnimationFrame(frame);
+  }
+  makeParticles();
+  raf=requestAnimationFrame(frame);
+  document.getElementById("restart").addEventListener("click",restart);
+  window.addEventListener("resize",()=>{});
+})();
+</script>
+</body>
+</html>
